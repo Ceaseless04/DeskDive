@@ -32,23 +32,32 @@ pub enum ConnectOutcome {
 
 impl HostKind {
     pub fn default_path(self) -> io::Result<PathBuf> {
-        if self == Self::GithubCopilot {
-            return copilot_config_path(
-                None,
-                std::env::var_os("COPILOT_HOME").as_deref(),
-                std::env::home_dir().as_deref(),
-            );
+        self.config_path(None)
+    }
+
+    /// Resolve the config file: an explicit override wins, else the host default.
+    fn config_path(self, host_config: Option<&Path>) -> io::Result<PathBuf> {
+        let home = std::env::home_dir();
+        let rel = match self {
+            Self::GithubCopilot => {
+                return copilot_config_path(
+                    host_config,
+                    std::env::var_os("COPILOT_HOME").as_deref(),
+                    home.as_deref(),
+                );
+            }
+            Self::ClaudeCode => ".claude.json",
+            Self::Codex => ".codex/config.toml",
+            Self::OpenCode => ".config/opencode/opencode.json",
+            Self::Cursor => ".cursor/mcp.json",
+            Self::Antigravity => ".gemini/config/mcp_config.json",
+        };
+        match host_config {
+            Some(p) => Ok(p.to_owned()),
+            None => Ok(home
+                .ok_or_else(|| io::Error::other("home directory unavailable"))?
+                .join(rel)),
         }
-        Ok(std::env::home_dir()
-            .ok_or_else(|| io::Error::other("home directory unavailable"))?
-            .join(match self {
-                Self::ClaudeCode => ".claude.json",
-                Self::Codex => ".codex/config.toml",
-                Self::OpenCode => ".config/opencode/opencode.json",
-                Self::Cursor => ".cursor/mcp.json",
-                Self::Antigravity => ".gemini/config/mcp_config.json",
-                Self::GithubCopilot => unreachable!("handled above"),
-            }))
     }
 }
 pub fn connect(
@@ -69,10 +78,7 @@ pub fn disconnect(
     update(host, None, config_path_override)
 }
 fn update(host: HostKind, binary: Option<&str>, path: Option<&Path>) -> io::Result<ConnectOutcome> {
-    let path = match path {
-        Some(p) => p.to_owned(),
-        None => host.default_path()?,
-    };
+    let path = host.config_path(path)?;
     let original = match fs::read_to_string(&path) {
         Ok(s) => Some(s),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
