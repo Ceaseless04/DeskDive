@@ -2796,6 +2796,9 @@ mod terminal_contracts {
         let disconnect = |host| dispatch_connect(host, None, Some(&path)).unwrap();
         let managed =
             serde_json::json!({"type":"local","command":program,"args":["mcp"],"tools":["*"]});
+        let elsewhere = std::env::temp_dir()
+            .join("elsewhere")
+            .join(exe.file_name().unwrap());
         let variants = [
             (
                 "tools read",
@@ -2821,6 +2824,10 @@ mod terminal_contracts {
                 "standard shape",
                 serde_json::json!({"command":program,"args":["mcp"]}),
             ),
+            (
+                "same file name, other directory",
+                serde_json::json!({"type":"local","command":elsewhere.to_str().unwrap(),"args":["mcp"],"tools":["*"]}),
+            ),
         ];
         for (label, entry) in variants {
             // Odd formatting proves the file is not rewritten at all.
@@ -2831,6 +2838,13 @@ mod terminal_contracts {
             assert_eq!(
                 disconnect(HostKind::GithubCopilot),
                 AlreadyDisconnected,
+                "{label}"
+            );
+            assert_eq!(fs::read_to_string(&path).unwrap(), raw, "{label}");
+            // Connect must not overwrite a customized existing entry either.
+            assert_eq!(
+                dispatch_connect(HostKind::GithubCopilot, Some(&exe), Some(&path)).unwrap(),
+                AlreadyConnected,
                 "{label}"
             );
             assert_eq!(fs::read_to_string(&path).unwrap(), raw, "{label}");

@@ -377,6 +377,28 @@ mod tests {
     }
 
     #[test]
+    fn copilot_host_clap_names() {
+        use clap::ValueEnum;
+        let v = HostKind::GithubCopilot.to_possible_value().unwrap();
+        assert_eq!(v.get_name(), "github-copilot");
+        assert!(v.matches("copilot", false));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copilot_non_utf8_home_is_not_unset() {
+        use std::os::unix::ffi::OsStrExt;
+        let home = abs("h");
+        let abs_bad = OsStr::from_bytes(b"/tmp/\xff");
+        assert_eq!(
+            copilot_config_path(None, Some(abs_bad), Some(&home)).unwrap(),
+            Path::new(abs_bad).join("mcp-config.json")
+        );
+        let rel_bad = OsStr::from_bytes(b"rel\xff");
+        assert!(copilot_config_path(None, Some(rel_bad), Some(&home)).is_err());
+    }
+
+    #[test]
     fn copilot_path_rejects_relative_home_and_missing_home() {
         let home = abs("h");
         let err = copilot_config_path(None, Some(OsStr::new("rel/dir")), Some(&home)).unwrap_err();
@@ -414,6 +436,11 @@ mod tests {
         assert!(!is_managed_copilot(&v));
         let mut v = base.clone();
         v["command"] = json!(abs("other-exe").to_str().unwrap());
+        assert!(!is_managed_copilot(&v));
+        let mut v = base.clone();
+        let other_dir =
+            abs("elsewhere").join(std::env::current_exe().unwrap().file_name().unwrap());
+        v["command"] = json!(other_dir.to_str().unwrap());
         assert!(!is_managed_copilot(&v));
         let mut v = base.clone();
         v["tools"] = json!(["*", "x"]);
