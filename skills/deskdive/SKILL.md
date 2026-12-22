@@ -90,7 +90,7 @@ Manual config targets:
 - **GitHub Copilot CLI (`~/.copilot/mcp-config.json`, or `$COPILOT_HOME/mcp-config.json` when `COPILOT_HOME` is an absolute directory)**: `"mcpServers": { "deskdive": { "type": "local", "command": "<printed_binary_path>", "args": ["mcp"], "tools": ["*"] } }`. `deskdive connect github-copilot` (alias `copilot`) writes this; `--host-config` overrides the path. VS Code `.vscode/mcp.json` is not covered.
 - **Codex (`~/.codex/config.toml`)**: `[mcp_servers.deskdive]` with `command = "<printed_binary_path>"` and `args = ["mcp"]`
 
-Note: the pinned v0.4.2 release binary predates the `github-copilot` host. If you installed v0.4.2, run `deskdive mcp --print-config` and add the Copilot CLI entry manually (or build from `main`).
+Note: the pinned v0.4.2 release binary predates the `github-copilot` host. If you installed v0.4.2, take only the binary path from `deskdive mcp --print-config` (or `which deskdive` / an absolute path) and use it as `command` in the Copilot CLI `mcpServers.deskdive` entry shown above, with `args: ["mcp"]` (the printed snippet itself is the OpenCode shape), or build from `main`.
 
 To remove the registration later: `deskdive disconnect <host>`.
 
